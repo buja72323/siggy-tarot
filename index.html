@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Siggy Tarot Reader</title>
+  <style>
+    :root{
+      --bg:#080909;
+      --panel:#111214;
+      --bubble:#1b1d21;
+      --border:rgba(255,255,255,.08);
+      --text:#f5f7fa;
+      --muted:rgba(255,255,255,.45);
+      --accent:#3fe0a6;
+    }
+
+    *{box-sizing:border-box}
+
+    body{
+      margin:0;
+      min-height:100vh;
+      background:
+        radial-gradient(circle at 20% 90%, rgba(63,224,166,.10), transparent 24%),
+        radial-gradient(circle at 82% 10%, rgba(63,224,166,.07), transparent 18%),
+        var(--bg);
+      font-family:Arial, sans-serif;
+      color:var(--text);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:20px;
+    }
+
+    .wrapper{
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      gap:18px;
+      width:100%;
+      max-width:460px;
+    }
+
+    .siggy-main{
+      width:150px;
+      max-width:100%;
+      display:block;
+      filter:drop-shadow(0 8px 20px rgba(0,0,0,.45));
+      animation:floaty 3s ease-in-out infinite;
+    }
+
+    .title{
+      margin-top:-8px;
+      font-size:14px;
+      color:var(--muted);
+    }
+
+    .chat-container{
+      width:100%;
+      background:rgba(17,18,20,.92);
+      border:1px solid var(--border);
+      border-radius:22px;
+      padding:18px;
+      display:flex;
+      flex-direction:column;
+      box-shadow:0 0 30px rgba(0,0,0,.45);
+    }
+
+    .messages{
+      height:460px;
+      overflow-y:auto;
+      padding:6px 2px 10px;
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+      scroll-behavior:smooth;
+    }
+
+    .row{
+      display:flex;
+      align-items:flex-end;
+      gap:8px;
+    }
+
+    .userRow{
+      justify-content:flex-end;
+    }
+
+    .avatar{
+      width:32px;
+      height:32px;
+      border-radius:50%;
+      background:var(--accent);
+      color:#07110e;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      font-size:18px;
+      font-weight:bold;
+      flex-shrink:0;
+    }
+
+    .bubble{
+      padding:12px 14px;
+      border-radius:18px;
+      max-width:76%;
+      line-height:1.5;
+      font-size:15px;
+      word-break:break-word;
+      white-space:pre-line;
+    }
+
+    .siggy{
+      background:var(--bubble);
+      border-bottom-left-radius:8px;
+    }
+
+    .user{
+      background:var(--accent);
+      color:#07110e;
+      font-weight:700;
+      border-bottom-right-radius:8px;
+    }
+
+    .typing{
+      font-style:italic;
+      opacity:.75;
+    }
+
+    .inputRow{
+      display:flex;
+      gap:8px;
+      margin-top:12px;
+    }
+
+    input{
+      flex:1;
+      padding:13px 14px;
+      border-radius:14px;
+      border:none;
+      background:#22252a;
+      color:white;
+      outline:none;
+      font-size:15px;
+    }
+
+    input::placeholder{
+      color:rgba(255,255,255,.3);
+    }
+
+    button{
+      padding:12px 16px;
+      background:var(--accent);
+      border:none;
+      border-radius:14px;
+      font-weight:800;
+      cursor:pointer;
+      color:#07110e;
+      min-width:78px;
+    }
+
+    button:hover{
+      transform:scale(1.02);
+    }
+
+    .hint{
+      margin-top:10px;
+      font-size:12px;
+      color:var(--muted);
+      text-align:center;
+    }
+
+    @keyframes floaty{
+      0%,100%{transform:translateY(0)}
+      50%{transform:translateY(-8px)}
+    }
+
+    @media (max-width:520px){
+      .messages{height:52vh}
+      .bubble{max-width:82%}
+      .siggy-main{width:130px}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrapper">
+    <img class="siggy-main" src="siggy.png" alt="Siggy">
+    <div class="title">Siggy Tarot Reader</div>
+
+    <div class="chat-container">
+      <div class="messages" id="messages">
+        <div class="row">
+          <div class="avatar">🐈</div>
+          <div class="bubble siggy">Meow~ Tell me your question, and I will draw a card for you.</div>
+        </div>
+      </div>
+
+      <div class="inputRow">
+        <input id="input" placeholder="Ask Siggy about love, work, luck..." />
+        <button onclick="send()">Send</button>
+      </div>
+
+      <div class="hint">Example: Will my project go well?</div>
+    </div>
+  </div>
+
+  <script>
+    const tarotCards = [
+      {
+        name: "The Fool",
+        core: "new beginnings, spontaneity, risk, innocence",
+        light: "A fresh path is opening. The energy is bold, playful, and uncertain in a good way.",
+        shadow: "You may be rushing without seeing the cliff at the edge.",
+        advice: "Start, but do not forget to look down before you leap."
+      },
+      {
+        name: "The Magician",
+        core: "skill, manifestation, focus, resourcefulness",
+        light: "You already have more power than you think.",
+        shadow: "Charm without direction can become illusion.",
+        advice: "Use your tools with intention. Focus matters more than hype."
+      },
+      {
+        name: "The High Priestess",
+        core: "intuition, secrets, silence, inner knowing",
+        light: "Something hidden is shaping the outcome.",
+        shadow: "You may be ignoring your deeper instincts.",
+        advice: "Pause. The answer is quieter than the question."
+      },
+      {
+        name: "The Empress",
+        core: "abundance, comfort, beauty, growth",
+        light: "This has strong nurturing and growth energy.",
+        shadow: "Comfort can become stagnation if held too tightly.",
+        advice: "Let things grow naturally. Do not force what wants to bloom."
+      },
+      {
+        name: "The Emperor",
+        core: "structure, control, authority, discipline",
+        light: "Strong foundations can make this work.",
+        shadow: "Too much control may suffocate the outcome.",
+        advice: "Lead clearly, but leave room for life to move."
+      },
+      {
+        name: "The Lovers",
+        core: "connection, alignment, choice, attraction",
+        light: "This question is tied to values, trust, and meaningful choice.",
+        shadow: "Desire and truth may not be perfectly aligned.",
+        advice: "Choose what matches your soul, not just your mood."
+      },
+      {
+        name: "The Chariot",
+        core: "drive, control, momentum, victory",
+        light: "Success is possible if you keep your direction steady.",
+        shadow: "Forcing progress can create inner conflict.",
+        advice: "Move forward, but hold the reins with balance."
+      },
+      {
+        name: "Strength",
+        core: "courage, patience, softness, inner power",
+        light: "Quiet strength will matter more than aggression.",
+        shadow: "You may be underestimating your emotional resilience.",
+        advice: "Gentle control is stronger than brute force."
+      },
+      {
+        name: "The Hermit",
+        core: "solitude, wisdom, reflection, distance",
+        light: "The answer needs stillness, not noise.",
+        shadow: "You may be isolating too much.",
+        advice: "Step back. Clarity grows in quiet places."
+      },
+      {
+        name: "Wheel of Fortune",
+        core: "cycles, fate, timing, change",
+        light: "Things are moving in a larger pattern.",
+        shadow: "You cannot control every turn of the wheel.",
+        advice: "Watch timing carefully. The moment matters."
+      },
+      {
+        name: "Justice",
+        core: "truth, balance, fairness, consequence",
+        light: "This situation is asking for honesty and precision.",
+        shadow: "Avoiding truth will make the imbalance louder.",
+        advice: "Be clear, fair, and brutally honest with yourself."
+      },
+      {
+        name: "The Hanged Man",
+        core: "pause, surrender, perspective, delay",
+        light: "A new perspective is trying to arrive.",
+        shadow: "You may be resisting the pause that is needed.",
+        advice: "Do not force movement where stillness has meaning."
+      },
+      {
+        name: "Death",
+        core: "ending, transformation, release, rebirth",
+        light: "A chapter is ending so another can begin.",
+        shadow: "Holding on may create more pain than loss itself.",
+        advice: "Release what is already leaving."
+      },
+      {
+        name: "Temperance",
+        core: "balance, patience, integration, healing",
+        light: "This can work, but slowly and with care.",
+        shadow: "Impatience may disturb a delicate process.",
+        advice: "Blend, adjust, and let things settle."
+      },
+      {
+        name: "The Devil",
+        core: "attachment, temptation, obsession, shadow",
+        light: "Strong desire is present, but so is entanglement.",
+        shadow: "You may be feeding a pattern that feeds on you.",
+        advice: "Look closely at what owns your attention."
+      },
+      {
+        name: "The Tower",
+        core: "shock, truth, collapse, breakthrough",
+        light: "A false structure may need to fall.",
+        shadow: "Change may arrive suddenly and without permission.",
+        advice: "Do not cling to what truth is already breaking."
+      },
+      {
+        name: "The Star",
+        core: "hope, healing, renewal, calm",
+        light: "This carries healing and future-facing energy.",
+        shadow: "Hope is here, but it asks for sincerity.",
+        advice: "Trust the small light. It is enough for now."
+      },
+      {
+        name: "The Moon",
+        core: "illusion, dreams, uncertainty, intuition",
+        light: "Not everything is visible yet.",
+        shadow: "Fear and fantasy may be blending together.",
+        advice: "Move carefully. Feel deeper than appearances."
+      },
+      {
+        name: "The Sun",
+        core: "clarity, warmth, confidence, success",
+        light: "This is one of the brightest signs you could receive.",
+        shadow: "Confidence is good, but pride can still blind.",
+        advice: "Step into the light, but stay honest."
+      },
+      {
+        name: "Judgement",
+        core: "awakening, reckoning, calling, decision",
+        light: "Something is asking to be faced directly.",
+        shadow: "Avoiding the call will only make it louder later.",
+        advice: "Answer what your deeper self already knows."
+      },
+      {
+        name: "The World",
+        core: "completion, wholeness, integration, arrival",
+        light: "A cycle is reaching its natural completion.",
+        shadow: "Do not rush the last step of the journey.",
+        advice: "Honor how far you have come."
+      }
+    ];
+
+    const state = {
+      step: "awaiting_question",
+      lastQuestion: "",
+      category: "general"
+    };
+
+    function detectCategory(text){
+      const t = text.toLowerCase();
+      if (t.includes("love") || t.includes("relationship") || t.includes("crush") || t.includes("romance") || t.includes("heart") || t.includes("연애")) return "love";
+      if (t.includes("job") || t.includes("work") || t.includes("career") || t.includes("project") || t.includes("money") || t.includes("business") || t.includes("일")) return "work";
+      if (t.includes("luck") || t.includes("fortune") || t.includes("chance") || t.includes("운")) return "luck";
+      return "general";
+    }
+
+    function pick(arr){
+      return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    function normalizeTimeChoice(text){
+      const t = text.toLowerCase().trim();
+
+      if (["past","the past","과거"].includes(t)) return "past";
+      if (["present","the present","current","현재","지금"].includes(t)) return "present";
+      if (["future","the future","미래","앞으로"].includes(t)) return "future";
+
+      return null;
+    }
+
+    function buildReading(question, timeChoice){
+      const card = pick(tarotCards);
+
+      const intros = {
+        love: "Meow~ your heart is louder than your words today.",
+        work: "Meow... ambition has a sharp smell today.",
+        luck: "Meow~ luck is just mystery wearing glitter.",
+        general: "Meow~ the card has spoken."
+      };
+
+      const timeLines = {
+        past: "This card reflects energy that has been shaping the situation from behind you.",
+        present: "This card reflects what is active around you right now.",
+        future: "This card hints at the direction things may take if the current energy continues."
+      };
+
+      const category = state.category;
+
+      let extra = "";
+      if (category === "love") {
+        extra = "In love, this suggests emotional truth matters more than perfect timing.";
+      } else if (category === "work") {
+        extra = "For work or projects, this suggests the outcome depends on clarity, timing, and how honestly you handle pressure.";
+      } else if (category === "luck") {
+        extra = "For luck, this says fortune is moving, but not always in obvious ways.";
+      } else {
+        extra = "This message is subtle, so listen to the tone beneath the card.";
+      }
+
+      const followUps = [
+        "Meow... does that feel true to you?",
+        "Meow~ do you want to draw again for another angle?",
+        "Meow... what part of this reading feels familiar?",
+        "Meow~ are you asking for comfort or clarity?"
+      ];
+
+      return (
+        `${intros[category]}\n\n` +
+        `You chose: ${timeChoice.toUpperCase()}\n` +
+        `Card: ${card.name}\n\n` +
+        `${timeLines[timeChoice]}\n` +
+        `This card carries ${card.core}.\n` +
+        `${card.light}\n` +
+        `${extra}\n` +
+        `Shadow: ${card.shadow}\n` +
+        `Advice: ${card.advice}\n\n` +
+        `${pick(followUps)}`
+      );
+    }
+
+    function addMessage(role, text){
+      const messages = document.getElementById("messages");
+      const row = document.createElement("div");
+      row.className = role === "user" ? "row userRow" : "row";
+
+      if(role === "user"){
+        row.innerHTML = `<div class="bubble user"></div>`;
+        row.querySelector(".bubble").textContent = text;
+      }else{
+        row.innerHTML = `<div class="avatar">🐈</div><div class="bubble siggy"></div>`;
+        row.querySelector(".bubble").textContent = text;
+      }
+
+      messages.appendChild(row);
+      messages.scrollTop = messages.scrollHeight;
+    }
+
+    function addTyping(){
+      const messages = document.getElementById("messages");
+      const row = document.createElement("div");
+      row.className = "row";
+      row.id = "typingRow";
+      row.innerHTML = `<div class="avatar">🐈</div><div class="bubble siggy typing">Siggy is thinking...</div>`;
+      messages.appendChild(row);
+      messages.scrollTop = messages.scrollHeight;
+    }
+
+    function removeTyping(){
+      const typing = document.getElementById("typingRow");
+      if(typing) typing.remove();
+    }
+
+    function send(){
+      const input = document.getElementById("input");
+      const text = input.value.trim();
+      if(!text) return;
+
+      addMessage("user", text);
+      input.value = "";
+
+      addTyping();
+
+      setTimeout(() => {
+        removeTyping();
+
+        if (state.step === "awaiting_question") {
+          state.lastQuestion = text;
+          state.category = detectCategory(text);
+          state.step = "awaiting_time";
+          addMessage("siggy", "Meow~ Do you want to see the past, present, or future?");
+          return;
+        }
+
+        if (state.step === "awaiting_time") {
+          const timeChoice = normalizeTimeChoice(text);
+
+          if (!timeChoice) {
+            addMessage("siggy", "Meow... I need one path only. Choose past, present, or future.");
+            return;
+          }
+
+          const reading = buildReading(state.lastQuestion, timeChoice);
+          addMessage("siggy", reading);
+          state.step = "awaiting_question";
+          state.lastQuestion = "";
+          return;
+        }
+
+        addMessage("siggy", "Meow... Tell me your question first.");
+        state.step = "awaiting_question";
+      }, 900);
+    }
+
+    document.getElementById("input").addEventListener("keypress", function(e){
+      if(e.key === "Enter") send();
+    });
+  </script>
+</body>
+</html>
